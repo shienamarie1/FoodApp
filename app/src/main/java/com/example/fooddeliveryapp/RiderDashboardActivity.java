@@ -27,7 +27,7 @@ public class RiderDashboardActivity extends AppCompatActivity {
     RecyclerView recyclerView;
     OrderAdapter adapter;
 
-    LinearLayout navHome, navOrders, navProfile;
+    LinearLayout navHome, navOrders,navDelivery, navProfile;
 
     TextView txtAssignedCount, txtDeliveredCount;
 
@@ -46,6 +46,7 @@ public class RiderDashboardActivity extends AppCompatActivity {
 
         navHome = findViewById(R.id.navHome);
         navOrders = findViewById(R.id.navOrders);
+        navDelivery = findViewById(R.id.navDelivery);
         navProfile = findViewById(R.id.navProfile);
 
         riderId = getIntent().getIntExtra("user_id", 1);
@@ -54,72 +55,88 @@ public class RiderDashboardActivity extends AppCompatActivity {
 
         navHome.setOnClickListener(v -> loadOrders());
 
-        navOrders.setOnClickListener(v -> {
-            startActivity(new Intent(this, OrderListActivity.class)
-                    .putExtra("user_id", riderId));
-        });
+        FloatingHelper.setup(this,
+                riderId,
+                navHome,
+                navOrders,
+                navDelivery,
+                navProfile
+        );
 
-        navProfile.setOnClickListener(v -> {
-            startActivity(new Intent(this, ProfileActivity.class)
-                    .putExtra("user_id", riderId));
-        });
+    }
+    @Override
+    protected void onResume() {
+        super.onResume();
+        loadOrders();
     }
 
     private void loadOrders() {
+
         ApiService api = RetrofitClient.getClient().create(ApiService.class);
 
         Log.d("API_DEBUG", "Fetching orders for Rider ID: " + riderId);
 
-        api.getRiderOrders(String.valueOf(riderId)).enqueue(new Callback<List<Order>>() {
-            @Override
-            public void onResponse(Call<List<Order>> call, Response<List<Order>> response) {
-                if (response.isSuccessful() && response.body() != null) {
-                    List<Order> allOrders = response.body();
-                    Log.d("API_DEBUG", "Orders received: " + allOrders.size());
+        api.getRiderOrders(String.valueOf(riderId))
+                .enqueue(new Callback<List<Order>>() {
 
-                    List<Order> showOrders = new ArrayList<>();
-                    int assignedCount = 0;
-                    int deliveredCount = 0;
+                    @Override
+                    public void onResponse(Call<List<Order>> call,
+                                           Response<List<Order>> response) {
 
-                    for (Order o : allOrders) {
+                        if (response.isSuccessful() && response.body() != null) {
 
-                        String status = o.status != null ? o.status.toLowerCase() : "";
+                            List<Order> allOrders = response.body();
 
-                        if (status.contains("cancelled")) {
-                            continue; // ignore cancelled
-                        }
+                            Log.d("API_DEBUG", "Orders received: " + allOrders.size());
 
-                        if (status.contains("delivered")) {
-                            deliveredCount++;
+                            List<Order> displayList = new ArrayList<>();
+
+                            int assignedCount = 0;
+                            int deliveredCount = 0;
+
+                            for (Order o : allOrders) {
+
+                                String status = o.status != null
+                                        ? o.status.toLowerCase()
+                                        : "";
+
+                                if (status.contains("cancelled")) continue;
+
+                                // ✔ ALWAYS show orders
+                                displayList.add(o);
+
+                                if (status.contains("delivered")) {
+                                    deliveredCount++;
+                                } else {
+                                    assignedCount++;
+                                }
+                            }
+
+                            txtAssignedCount.setText(String.valueOf(assignedCount));
+                            txtDeliveredCount.setText(String.valueOf(deliveredCount));
+
+                            if (adapter == null) {
+                                adapter = new OrderAdapter(displayList, RiderDashboardActivity.this);
+                                recyclerView.setAdapter(adapter);
+                            } else {
+                                adapter.updateList(displayList); // IMPORTANT FIX (see below)
+                            }
+
                         } else {
-                            assignedCount++;
-                            showOrders.add(o);
+                            Toast.makeText(RiderDashboardActivity.this,
+                                    "Server error",
+                                    Toast.LENGTH_SHORT).show();
                         }
                     }
 
-                    // Update the counts on the UI
-                    txtAssignedCount.setText(String.valueOf(assignedCount));
-                    txtDeliveredCount.setText(String.valueOf(deliveredCount));
-
-                    if (showOrders.isEmpty()) {
-                        Toast.makeText(RiderDashboardActivity.this, "No assigned orders found", Toast.LENGTH_SHORT).show();
+                    @Override
+                    public void onFailure(Call<List<Order>> call, Throwable t) {
+                        Toast.makeText(RiderDashboardActivity.this,
+                                "Connection Failed",
+                                Toast.LENGTH_SHORT).show();
                     }
 
-                    adapter = new OrderAdapter(showOrders, RiderDashboardActivity.this);
-                    recyclerView.setAdapter(adapter);
-
-                } else {
-                    Log.e("API_DEBUG", "Failed response: " + response.code());
-                    Toast.makeText(RiderDashboardActivity.this, "Server error: " + response.code(), Toast.LENGTH_SHORT).show();
-                }
-            }
-
-            @Override
-            public void onFailure(Call<List<Order>> call, Throwable t) {
-                Log.e("API_DEBUG", "Network Error: " + t.getMessage());
-                Toast.makeText(RiderDashboardActivity.this, "Connection Failed", Toast.LENGTH_SHORT).show();
-            }
-        });
+                });
     }
 
 }

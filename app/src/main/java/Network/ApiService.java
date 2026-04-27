@@ -37,10 +37,17 @@ public interface ApiService {
     Call<List<Order>> getOrders();
 
     @PUT("orders/{id}/status")
-    Call<BasicResponse> updateStatus(
+    Call<BasicResponse> updateStatuss(
             @Path("id") String orderId,
             @Query("status") String status
     );
+    @FormUrlEncoded
+    @POST("/orders/update-status")
+    Call<BasicResponse> updateStatus(
+            @Field("order_id") String order_id,
+            @Field("status") String status
+    );
+
 
     @GET("rider/orders/{id}")
     Call<List<Order>> getRiderOrders(@Path("id") String riderId);

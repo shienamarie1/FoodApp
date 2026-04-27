@@ -9,7 +9,7 @@ import retrofit2.converter.gson.GsonConverterFactory;
 
 public class RetrofitClient {
 
-    public static final String BASE_URL = "http://192.168.1.120:3000/";
+    public static final String BASE_URL = "http://192.168.100.172:3000/";
     public static Retrofit retrofit;
 
     public static Retrofit getClient() {

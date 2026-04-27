@@ -21,7 +21,8 @@ import retrofit2.Callback;
 import retrofit2.Response;
 
 public class OrderListActivity extends AppCompatActivity {
-    LinearLayout navHome, navOrders, navProfile;
+
+    LinearLayout navHome, navOrders, navDelivery, navProfile;
     RecyclerView recyclerView;
     int riderId;
 
@@ -30,62 +31,70 @@ public class OrderListActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.order_list);
 
-        // 1. Initialize Views
         recyclerView = findViewById(R.id.recyclerOrders);
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
-        
+
         navHome = findViewById(R.id.navHome);
         navOrders = findViewById(R.id.navOrders);
+        navDelivery = findViewById(R.id.navDelivery);
         navProfile = findViewById(R.id.navProfile);
 
-        // 2. Get Rider ID from Intent
-        riderId = getIntent().getIntExtra("user_id", 1);
+        riderId = getIntent().getIntExtra("user_id", -1);
 
-        // 3. Load Data
+        if (riderId == -1) {
+            Toast.makeText(this, "Invalid rider session", Toast.LENGTH_SHORT).show();
+            finish();
+            return;
+        }
+
         fetchOrders();
 
-        // 4. Navigation Logic
-        navHome.setOnClickListener(v -> {
-            Intent intent = new Intent(OrderListActivity.this, RiderDashboardActivity.class);
-            intent.putExtra("user_id", riderId);
-            startActivity(intent);
-            finish();
-        });
+        // NAVIGATION FIX
 
-        navOrders.setOnClickListener(v -> {
-            // Already in OrderListActivity, just refresh
-            fetchOrders();
-        });
-
-        navProfile.setOnClickListener(v -> {
-            Intent intent = new Intent(OrderListActivity.this, ProfileActivity.class);
-            intent.putExtra("user_id", riderId);
-            startActivity(intent);
-            finish();
-        });
+        FloatingHelper.setup(this,
+                riderId,
+                navHome,
+                navOrders,
+                navDelivery,
+                navProfile
+        );
     }
 
+    // ================= NAVIGATION =================
+
+
     private void fetchOrders() {
+
         ApiService apiService = RetrofitClient.getClient().create(ApiService.class);
 
-        // ✅ Use getRiderOrders(riderId) instead of getOrders()
-        apiService.getRiderOrders(String.valueOf(riderId)).enqueue(new Callback<List<Order>>() {
-            @Override
-            public void onResponse(Call<List<Order>> call, Response<List<Order>> response) {
-                if (response.isSuccessful() && response.body() != null) {
-                    List<Order> orders = response.body();
-                    OrderAdapter adapter = new OrderAdapter(orders, OrderListActivity.this);
-                    recyclerView.setAdapter(adapter);
-                } else {
-                    Toast.makeText(OrderListActivity.this, "No assigned orders found", Toast.LENGTH_SHORT).show();
-                }
-            }
+        apiService.getRiderOrders(String.valueOf(riderId))
+                .enqueue(new Callback<List<Order>>() {
 
-            @Override
-            public void onFailure(Call<List<Order>> call, Throwable t) {
-                Log.e("API_ERROR", t.getMessage() != null ? t.getMessage() : "Unknown error");
-                Toast.makeText(OrderListActivity.this, "Network Error", Toast.LENGTH_SHORT).show();
-            }
-        });
+                    @Override
+                    public void onResponse(Call<List<Order>> call,
+                                           Response<List<Order>> response) {
+
+                        if (response.isSuccessful() && response.body() != null) {
+
+                            OrderAdapter adapter =
+                                    new OrderAdapter(response.body(), OrderListActivity.this);
+
+                            recyclerView.setAdapter(adapter);
+
+                        } else {
+                            Toast.makeText(OrderListActivity.this,
+                                    "No assigned orders found",
+                                    Toast.LENGTH_SHORT).show();
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(Call<List<Order>> call, Throwable t) {
+                        Log.e("API_ERROR", t.getMessage() != null ? t.getMessage() : "Unknown error");
+                        Toast.makeText(OrderListActivity.this,
+                                "Network Error",
+                                Toast.LENGTH_SHORT).show();
+                    }
+                });
     }
 }
